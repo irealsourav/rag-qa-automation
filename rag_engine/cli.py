@@ -155,5 +155,20 @@ def serve():
     uvicorn.run("rag_engine.api:app", host=config.API_HOST, port=config.API_PORT, reload=True)
 
 
+def main():
+    """Runs the CLI, turning the two expected setup problems into one clear line."""
+    import anthropic
+    from rag_engine.sources.jira.client import JiraError
+
+    try:
+        app()
+    except anthropic.AuthenticationError:
+        console.print("[bold red]Claude rejected the API key.[/bold red] Set a valid ANTHROPIC_API_KEY in .env")
+        raise SystemExit(1)
+    except JiraError as e:
+        console.print(f"[bold red]Jira problem:[/bold red] {e}")
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
-    app()
+    main()

@@ -33,7 +33,7 @@ jobs:
         run: |
           flake8 . \
             --max-line-length=100 \
-            --exclude=venv,chroma_db,__pycache__,node_modules \
+            --exclude=venv,.venv,chroma_db,__pycache__,node_modules \
             --ignore=E501,W503
 
       - name: Check imports resolve

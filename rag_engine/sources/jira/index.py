@@ -78,6 +78,11 @@ if __name__ == "__main__":
     parser.add_argument("--project", help="Jira project key (defaults to JIRA_PROJECT_KEY)")
     args = parser.parse_args()
 
-    tickets = load_jira_tickets(args.project) if args.from_jira else load_sample_tickets()
+    from rag_engine.sources.jira.client import JiraError
+
+    try:
+        tickets = load_jira_tickets(args.project) if args.from_jira else load_sample_tickets()
+    except JiraError as e:
+        raise SystemExit(f"Jira problem: {e}")
     count = build_index(tickets)
     print(f"Indexed {count} Jira tickets.")

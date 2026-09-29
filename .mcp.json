@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "rag-qa-jira": {
-      "command": "${RAG_PYTHON:-python}",
+      "command": ".venv/bin/python",
       "args": ["-m", "rag_engine.mcp_server"]
     }
   }

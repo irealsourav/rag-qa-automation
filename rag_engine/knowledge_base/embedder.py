@@ -16,7 +16,9 @@ class Embedder:
     def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
         print(f"[Embedder] Loading model: {model_name}")
         self.model = SentenceTransformer(model_name)
-        self.dimension = self.model.get_sentence_embedding_dimension()
+        # sentence-transformers 6 renamed this method; older versions only have the old name
+        get_dimension = getattr(self.model, "get_embedding_dimension", None) or self.model.get_sentence_embedding_dimension
+        self.dimension = get_dimension()
         print(f"[Embedder] Ready. Embedding dimension: {self.dimension}")
 
     def embed(self, texts: List[str]) -> List[List[float]]:

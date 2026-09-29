@@ -45,18 +45,123 @@ Files at the top level are setup files: `requirements*.txt` (Python packages),
 | Push tests to Jira | Creates the generated test cases as Jira issues linked to the story |
 | Jira tools for AI chat (MCP) | Lets Claude read Jira, create stories and create manual test cases when you ask it in plain words |
 
-## Quick start
+## Run everything, step by step
+
+Run these in order from the repo folder. Steps marked **(key)** call Claude and need
+`ANTHROPIC_API_KEY` in `.env`; steps marked **(Jira)** need the Jira settings in `.env`.
+Everything else runs without any account.
+
+Some steps start a server that keeps running. Open a new terminal tab for those
+(**Terminal 2**, **Terminal 3**), and run `source .venv/bin/activate` in each new tab first.
+
+### 1. One-time setup
+
+Needs Python 3.10+ and Node.js 20+.
 
 ```bash
-pip install -r requirements.txt
-cp .env.example .env                     # then add your ANTHROPIC_API_KEY
+git clone https://github.com/irealsourav/rag-qa-automation.git
+cd rag-qa-automation
 
-# Load the example data, then ask a question
-python -m rag_engine ingest codebase --codebase-path sample_data/cypress_tests
-python -m rag_engine ask "which checkout tests use fixed waits?"
+python3 -m venv .venv                     # a private Python just for this project
+source .venv/bin/activate                 # use it (run this in every new terminal)
+pip install -r requirements.txt -r requirements-dev.txt -r demo_app/backend/requirements.txt
+
+npm ci                                    # Cypress
+(cd demo_app/frontend && npm ci)          # the demo website
+
+cp .env.example .env                      # then fill in ANTHROPIC_API_KEY and, optionally, Jira
 ```
 
-More commands are in [rag_engine/README.md](rag_engine/README.md).
+### 2. Unit tests (no account needed)
+
+```bash
+pytest tests/unit
+```
+
+### 3. Retrieval eval (no account needed)
+
+```bash
+python -m rag_engine.sources.jira.index                               # store 18 sample tickets
+python -m rag_engine.sources.jira.retriever "how is a failed login handled?"
+python -m tests.evals.eval_retrieval --min-hit-at-k 0.9 --min-mrr 0.85
+```
+
+### 4. The RAG engine on the sample data
+
+```bash
+python -m rag_engine ingest codebase --codebase-path sample_data/cypress_tests
+python -m rag_engine ingest test_results --results-path sample_data/test_reports
+
+python -m rag_engine ask "which checkout tests use fixed waits?"                    # (key)
+python -m rag_engine generate "applying a discount code at checkout" --count 3      # (key)
+TEST_RESULTS_PATH=sample_data/test_reports python -m rag_engine flaky --top-n 3     # (key)
+python -m rag_engine coverage --feature-area checkout                               # (key)
+```
+
+### 5. The RAG engine's REST API and its Cypress tests
+
+**Terminal 2** (leave it running):
+
+```bash
+TEST_RESULTS_PATH=sample_data/test_reports python -m uvicorn rag_engine.api:app --port 8000
+```
+
+Back in **Terminal 1**:
+
+```bash
+curl http://localhost:8000/health
+npm run test:rag-engine                                                             # (key)
+```
+
+Stop Terminal 2 with `Ctrl+C` when done.
+
+### 6. The demo website and its browser tests
+
+**Terminal 2**, the demo server (leave it running):
+
+```bash
+python -m demo_app.backend.seed
+python -m uvicorn demo_app.backend.main:app --port 3000
+```
+
+**Terminal 3**, the website (leave it running; open http://localhost:4200 to look at it):
+
+```bash
+cd demo_app/frontend && npm start
+```
+
+Back in **Terminal 1**:
+
+```bash
+npm run test:demo-app
+```
+
+If Cypress says `bad option: --no-sandbox` (VS Code terminals), run `unset ELECTRON_RUN_AS_NODE`
+and try again. Stop Terminals 2 and 3 with `Ctrl+C` when done.
+
+### 7. Jira
+
+```bash
+python -m rag_engine ingest jira                                                    # (Jira)
+python -m rag_engine.sources.jira.index --from-jira                                 # (Jira)
+python -m rag_engine jira-push QA-1 --count 3 --dry-run                             # (Jira) (key)
+python -m rag_engine jira-push QA-1 --count 3                                       # (Jira) (key)
+```
+
+Replace `QA-1` with a story from your project. `--dry-run` only shows what would be created.
+
+### 8. MCP: Jira tools inside Claude Code
+
+```bash
+claude                                                                              # (Jira)
+```
+
+Claude Code finds `.mcp.json`, asks you to approve the `rag-qa-jira` server, and starts it
+with `.venv/bin/python`. Type `/mcp` to check it is connected, then ask for example:
+*"Create a story in QA for password reset by email, then create manual test cases for it."*
+
+More detail on every command: [rag_engine/README.md](rag_engine/README.md),
+[demo_app/README.md](demo_app/README.md), [tests/README.md](tests/README.md).
 
 ## Project status
 

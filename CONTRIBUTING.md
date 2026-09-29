@@ -50,7 +50,7 @@ Always branch from `main`.
 
 Run linting before committing:
 ```bash
-flake8 . --max-line-length=100 --exclude=venv,chroma_db,node_modules --ignore=E501,W503
+flake8 . --max-line-length=100 --exclude=venv,.venv,chroma_db,node_modules --ignore=E501,W503
 ```
 
 ---
